@@ -79,7 +79,7 @@ type FetchLike = (
     body: string;
     signal: AbortSignal;
   },
-) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 export interface FetchStationsOptions {
   fetchImpl?: FetchLike;
@@ -108,16 +108,16 @@ function cacheKey({ latitude, longitude }: Coordinates, radius: number): string 
   return `${latitude.toFixed(2)},${longitude.toFixed(2)},${radius}`;
 }
 
-async function queryEndpoint(
+async function doRequest(
   fetchImpl: FetchLike,
   endpoint: string,
   query: string,
   timeoutMs: number,
-): Promise<unknown | null> {
+): Promise<{ ok: boolean; status: number; json: () => Promise<unknown> } | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(endpoint, {
+    return await fetchImpl(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -126,13 +126,47 @@ async function queryEndpoint(
       body: `data=${encodeURIComponent(query)}`,
       signal: controller.signal,
     });
-    if (!response.ok) return null;
-    return await response.json();
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Espera `ms` milissegundos (usado no retry de rate-limit). */
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Faz até 2 tentativas no mesmo endpoint:
+ * - 200: sucesso
+ * - 429 (rate limit): espera 2 s e tenta uma vez mais
+ * - 502/503/504 (servidor cheio): falha imediatamente → próximo endpoint
+ * - qualquer outra falha: null → próximo endpoint
+ */
+async function queryEndpoint(
+  fetchImpl: FetchLike,
+  endpoint: string,
+  query: string,
+  timeoutMs: number,
+): Promise<unknown | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await doRequest(fetchImpl, endpoint, query, timeoutMs);
+    if (!response) return null;
+    if (response.ok) {
+      try {
+        return await response.json();
+      } catch {
+        return null;
+      }
+    }
+    if (response.status === 429 && attempt === 0) {
+      await wait(2000);
+      continue;
+    }
+    // 502/503/504 = sobrecarregado → tenta o próximo endpoint
+    return null;
+  }
+  return null;
 }
 
 /**

@@ -100,6 +100,7 @@ describe('parseOverpassElements', () => {
 describe('fetchNearbyStations', () => {
   const okResponse = (elements: unknown[]) => async () => ({
     ok: true,
+    status: 200,
     json: async () => ({ elements }),
   });
   const node = { type: 'node', id: 10, lat: -23.551, lon: -46.631, tags: { name: 'Posto' } };
@@ -113,7 +114,7 @@ describe('fetchNearbyStations', () => {
       now,
       fetchImpl: async (url, init) => {
         calls.push({ url, body: init.body, method: init.method });
-        return { ok: true, json: async () => ({ elements: [node] }) };
+        return { ok: true, status: 200, json: async () => ({ elements: [node] }) };
       },
     });
 
@@ -133,8 +134,8 @@ describe('fetchNearbyStations', () => {
       fetchImpl: async (url) => {
         urls.push(url);
         if (url === 'https://a.example') throw new Error('rede');
-        if (url === 'https://b.example') return { ok: false, json: async () => ({}) };
-        return { ok: true, json: async () => ({ elements: [node] }) };
+        if (url === 'https://b.example') return { ok: false, status: 502, json: async () => ({}) };
+        return { ok: true, status: 200, json: async () => ({ elements: [node] }) };
       },
     });
     expect(urls).toEqual(['https://a.example', 'https://b.example', 'https://c.example']);
@@ -157,7 +158,7 @@ describe('fetchNearbyStations', () => {
     let calls = 0;
     const fetchImpl = async () => {
       calls += 1;
-      return { ok: true, json: async () => ({ elements: [node] }) };
+      return { ok: true, status: 200, json: async () => ({ elements: [node] }) };
     };
     const options = { endpoints: ['https://a.example'], fetchImpl, cacheTtlMs: 60_000 };
 
@@ -177,7 +178,7 @@ describe('fetchNearbyStations', () => {
     const slowThenOk = async (
       url: string,
       init: { signal: AbortSignal },
-    ): Promise<{ ok: boolean; json: () => Promise<unknown> }> => {
+    ): Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }> => {
       if (url === 'https://slow.example') {
         return new Promise((_resolve, reject) => {
           init.signal.addEventListener('abort', () => reject(new Error('aborted')));
