@@ -12,7 +12,13 @@ jest.mock('@react-navigation/native', () => {
   const React = require('react');
   return {
     useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
-    useFocusEffect: (callback: () => void) => React.useEffect(callback, []),
+    // Chama a callback dentro de um useEffect normal.
+    // Com mockResolvedValue (microtask), os estados settam na fila de microtasks
+    // e o waitFor/findByText do RNTL os alcança corretamente.
+    useFocusEffect: (callback: () => void | (() => void)) =>
+      React.useEffect(() => {
+        callback();
+      }, []), // eslint-disable-line react-hooks/exhaustive-deps
   };
 });
 jest.mock('../services/vehicleRepository');

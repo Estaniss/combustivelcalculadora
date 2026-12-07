@@ -31,8 +31,15 @@ export const mapConfig = {
   overpassEndpoints: [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.openstreetmap.ru/api/interpreter',
   ],
-  requestTimeoutMs: 15_000,
+  /**
+   * Timeout por tentativa (ms). Com 3 endpoints o pior caso é 3×10 s = 30 s,
+   * que é razoável em mobile. Reduzido de 15 s porque o Overpass costuma falhar
+   * rápido (502/503) quando está sobrecarregado — esperar 15 s por falha atrasa
+   * o fallback para o próximo endpoint.
+   */
+  requestTimeoutMs: 10_000,
 
   /** Leaflet carregado do CDN com verificação de integridade (SRI). */
   leaflet: {
