@@ -41,7 +41,7 @@ export interface AppConfig {
 export const appConfig: AppConfig = {
   appName: "Combustível — Calculadora e Controle",
   appSlug: 'combustivel-calculadora-controle',
-  appVersion: '1.2.1',
+  appVersion: '1.2.2',
   appDescription:
     'Calcule gastos de viagem, compare gasolina x etanol e controle seus abastecimentos.',
   developerName: 'Estanis',
